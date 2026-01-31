@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>園芸用土 配合シミュレーター（全体粒度・植物プリセット増量・北→南都道府県）</title>
+  <style>
+    :root{
+      --bg:#0b0d10; --card:#121722; --text:#e7eef9; --muted:#9bb0cc; --line:#243049;
+      --accent:#67b0ff; --warn:#ffb86b; --ok:#79ffa8;
+    }
+    body{ margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans JP", sans-serif; background:var(--bg); color:var(--text);}
+    header{ padding:22px 18px 10px; max-width:1200px; margin:0 auto;}
+    h1{ margin:0 0 6px; font-size:20px; letter-spacing:.02em;}
+    p{ margin:0; color:var(--muted); font-size:13px; line-height:1.55;}
+    main{ max-width:1200px; margin:0 auto; padding:14px 18px 26px; display:grid; gap:14px; grid-template-columns: 1.2fr .8fr;}
+    @media (max-width: 900px){ main{ grid-template-columns: 1fr; } }
+    .card{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; box-shadow: 0 10px 30px rgba(0,0,0,.25);}
+    .title{ font-size:14px; color:var(--text); margin:0 0 10px;}
+    .mat{ border:1px solid var(--line); border-radius:12px; padding:10px; display:grid; gap:8px; }
+    .mat-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .mat-name{ font-size:13px; color:var(--text); }
+    .mat-val{ font-variant-numeric: tabular-nums; font-size:12px; color:var(--muted);}
+    .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .badge{
+      border:1px solid var(--line); border-radius:999px; padding:6px 10px;
+      font-size:12px; color:var(--muted); display:inline-flex; gap:8px; align-items:center;
+    }
+    .dot{ width:8px; height:8px; border-radius:999px; background:var(--warn); display:inline-block;}
+    .dot.ok{ background:var(--ok); }
+    label{ font-size:12px; color:var(--muted); }
+    input[type="range"]{ width:100%; accent-color: var(--accent); }
+    select{
+      background:#0f1623; color:var(--text);
+      border:1px solid var(--line); border-radius:10px;
+      padding:7px 10px; font-size:12px;
+    }
+    button{
+      background:#0f1623; border:1px solid var(--line); color:var(--text);
+      border-radius:10px; padding:8px 12px; font-size:12px; cursor:pointer;
+    }
+    button:hover{ border-color:#35507b; }
+    .small{ font-size:12px; color:var(--muted); line-height:1.55; }
+    canvas{ width:100% !important; height:auto !important; }
+    .grid2{ display:grid; gap:10px; grid-template-columns:1fr 1fr;}
+    @media (max-width: 600px){ .grid2{ grid-template-columns:1fr; } }
+  </style>
+</head>
+
+<body>
+<header>
+  <h1>園芸用土 配合シミュレーター</h1>
+  <p>素材配合（%）＋全体粒度（細粒/小粒/中粒/大粒/特大粒）＋微塵（%）＋平均気温（都道府県プリセット）で、性能と「乾きやすさ」「根腐れリスク」をレーダーチャート表示（簡易モデル）。</p>
+</header>
+
+<main>
+  <section class="card">
+    <h2 class="title">プリセット</h2>
+    <div class="mat">
+      <div class="row">
+        <div style="flex:1 1 260px; min-width:260px;">
+          <label>植物プリセット（配合）</label><br/>
+          <select id="plantPreset"></select>
+        </div>
+        <div style="flex:0 0 auto;">
+          <label>&nbsp;</label><br/>
+          <button id="applyPlantBtn" type="button">植物プリセット適用</button>
+        </div>
+      </div>
+      <div class="small">※配合（%）のみ一括反映。粒度/微塵/温度は共通設定。</div>
+    </div>
+
+    <h2 class="title" style="margin-top:14px;">環境</h2>
+    <div class="mat">
+      <div class="mat-head">
+        <div class="mat-name">平均気温（年平均 or 想定栽培期）</div>
+        <div class="mat-val" id="val_temp">20.0℃</div>
+      </div>
+
+      <div class="row">
+        <select id="prefSelect"></select>
+        <button id="applyPrefBtn" type="button">都道府県プリセット適用</button>
+        <span class="badge">北→南順</span>
+      </div>
+
+      <input id="tempSlider" type="range" min="0" max="35" step="0.1" value="20" />
+      <div class="small">温度は「乾きやすさ」「根腐れリスク」に影響（簡易）。</div>
+    </div>
+
+    <h2 class="title" style="margin-top:14px;">粒度・微塵（全体）</h2>
+    <div class="mat">
+      <div class="row">
+        <div style="flex:1 1 260px; min-width:260px;">
+          <label>粒度カテゴリ</label><br/>
+          <select id="grainClass"></select>
+        </div>
+        <div style="flex:1 1 240px; min-width:240px;">
+          <label>微塵（%）</label>
+          <div class="mat-val" style="text-align:right;"><span id="val_fines">10</span>%</div>
+          <input id="finesSlider" type="range" min="0" max="30" step="1" value="10" />
+        </div>
+      </div>
+      <div class="small" id="grainInfo"></div>
+    </div>
+
+    <h2 class="title" style="margin-top:14px;">素材配合（%）</h2>
+    <div id="mix"></div>
+
+    <div class="row" style="margin-top:10px;">
+      <span class="badge"><span id="sumDot" class="dot"></span> 合計 <span id="sumRatio">0</span>%（内部で100%換算）</span>
+      <button id="normalizeBtn" type="button">配合を100%に正規化</button>
+      <button id="resetBtn" type="button">リセット</button>
+      <button id="copyBtn" type="button">設定をコピー（JSON）</button>
+    </div>
+
+    <p class="small" style="margin-top:10px;">
+      ※簡易モデル：素材基礎値を加重平均 → 全体粒度/微塵で補正 → 温度で乾き/根腐れを補正。鉢サイズ・日照・雨ざらし・風・潅水頻度で現実は変わります。
+    </p>
+  </section>
+
+  <aside class="card">
+    <h2 class="title">性能レーダーチャート</h2>
+    <canvas id="radar"></canvas>
+  </aside>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  // =============================
+  // 都道府県 年平均気温（北→南順）
+  // （ユーザー提供データを並び替え）
+  // =============================
+  const PREFS_N2S = [
+    ["北海道", 10.2],
+    ["青森県", 11.3],
+    ["岩手県", 11.2],
+    ["宮城県", 13.5],
+    ["秋田県", 12.6],
+    ["山形県", 12.6],
+    ["福島県", 13.9],
+    ["新潟県", 14.5],
+    ["富山県", 15.1],
+    ["石川県", 15.7],
+    ["福井県", 15.4],
+    ["長野県", 12.7],
+    ["栃木県", 14.9],
+    ["茨城県", 14.8],
+    ["群馬県", 15.7],
+    ["埼玉県", 16.0],
+    ["千葉県", 16.7],
+    ["東京都", 16.4],
+    ["神奈川県", 16.7],
+    ["山梨県", 15.7],
+    ["岐阜県", 16.7],
+    ["静岡県", 17.4],
+    ["愛知県", 16.9],
+    ["三重県", 16.9],
+    ["滋賀県", 15.7],
+    ["京都府", 16.8],
+    ["大阪府", 17.5],
+    ["兵庫県", 17.5],
+    ["奈良県", 16.2],
+    ["和歌山県", 17.3],
+    ["鳥取県", 15.7],
+    ["島根県", 15.8],
+    ["岡山県", 16.4],
+    ["広島県", 17.1],
+    ["山口県", 16.3],
+    ["徳島県", 17.2],
+    ["香川県", 17.3],
+    ["愛媛県", 17.3],
+    ["高知県", 17.7],
+    ["福岡県", 18.0],
+    ["佐賀県", 17.7],
+    ["長崎県", 17.8],
+    ["熊本県", 17.7],
+    ["大分県", 17.4],
+    ["宮崎県", 18.2],
+    ["鹿児島県", 19.3],
+    ["沖縄県", 23.7]
+  ];
+  const PREF_MAP = Object.fromEntries(PREFS_N2S);
+
+  // =============================
+  // 粒度カテゴリ（全体）
+  // =============================
+  const GRAIN_CLASSES = [
+    { key:"fine",   name:"細粒",   grain:20, baseFines:18 },
+    { key:"small",  name:"小粒",   grain:35, baseFines:14 },
+    { key:"medium", name:"中粒",   grain:50, baseFines:10 },
+    { key:"large",  name:"大粒",   grain:70, baseFines:7  },
+    { key:"xlarge", name:"特大粒", grain:85, baseFines:5  }
+  ];
+
+  // =============================
+  // 素材マスタ（0-100で目安）
+  // dr:排水, wa:保水, ai:通気, ce:保肥, ph:pH安定, li:軽さ, st:崩れにくさ
+  // + 燻炭(kuntan) と バーミキュライト(verm)
+  // =============================
+  const MATERIALS = [
+    { key:"akadama", name:"赤玉土",          base:{dr:65, wa:55, ai:55, ce:55, ph:55, li:55, st:60} },
+    { key:"kanuma",  name:"鹿沼土",          base:{dr:70, wa:45, ai:65, ce:35, ph:40, li:70, st:55} },
+    { key:"pumice",  name:"軽石（ボラ等）",   base:{dr:85, wa:20, ai:80, ce:20, ph:65, li:80, st:85} },
+    { key:"perlite", name:"パーライト",      base:{dr:80, wa:25, ai:75, ce:10, ph:70, li:90, st:55} },
+    { key:"verm",    name:"バーミキュライト", base:{dr:35, wa:80, ai:40, ce:40, ph:65, li:80, st:35} },
+    { key:"coco",    name:"ココピート",      base:{dr:45, wa:75, ai:50, ce:45, ph:55, li:70, st:40} },
+    { key:"compost", name:"腐葉土/堆肥",     base:{dr:30, wa:70, ai:35, ce:75, ph:60, li:45, st:30} },
+    { key:"zeolite", name:"ゼオライト",      base:{dr:55, wa:30, ai:45, ce:85, ph:75, li:55, st:80} },
+    { key:"kuntan",  name:"燻炭",            base:{dr:75, wa:25, ai:85, ce:20, ph:75, li:85, st:70} }
+  ];
+
+  // =============================
+  // 植物プリセット（増量版 + 朝顔 + 万年青）
+  // ※合計が100でなくてもOK（内部で100%換算）
+  // =============================
+  const PLANT_PRESETS = [
+    { name:"（選択してください）", v:null },
+
+    // --- 多肉・アガベ系 ---
+    { name:"アガベ/多肉（標準：乾きやすい）",
+      v:{ akadama:20, kanuma:10, pumice:35, perlite:20, verm:0,  coco:5,  compost:0,  zeolite:10, kuntan:0 } },
+
+    { name:"アガベ（雨多め/蒸れ対策：超排水）",
+      v:{ akadama:10, kanuma:5,  pumice:45, perlite:25, verm:0,  coco:0,  compost:0,  zeolite:10, kuntan:5 } },
+
+    { name:"塊根・パキポ（標準：排水＋少し保水）",
+      v:{ akadama:25, kanuma:5,  pumice:35, perlite:15, verm:0,  coco:10, compost:0,  zeolite:5,  kuntan:5 } },
+
+    { name:"ハオルチア（室内・やや保水寄り）",
+      v:{ akadama:30, kanuma:10, pumice:20, perlite:10, verm:10, coco:15, compost:0,  zeolite:5,  kuntan:0 } },
+
+    { name:"サボテン（花物/用土軽め）",
+      v:{ akadama:20, kanuma:0,  pumice:40, perlite:25, verm:0,  coco:5,  compost:0,  zeolite:5,  kuntan:5 } },
+
+    // --- 観葉植物・室内 ---
+    { name:"観葉植物（標準：バランス）",
+      v:{ akadama:30, kanuma:0,  pumice:15, perlite:10, verm:10, coco:20, compost:10, zeolite:5,  kuntan:0 } },
+
+    { name:"観葉植物（根腐れ不安：排水寄り）",
+      v:{ akadama:25, kanuma:0,  pumice:25, perlite:15, verm:5,  coco:15, compost:10, zeolite:5,  kuntan:0 } },
+
+    { name:"フィカス/モンステラ（やや保水＋保肥）",
+      v:{ akadama:25, kanuma:0,  pumice:10, perlite:10, verm:10, coco:25, compost:15, zeolite:5,  kuntan:0 } },
+
+    { name:"サンスベリア（乾燥寄り）",
+      v:{ akadama:15, kanuma:0,  pumice:40, perlite:20, verm:0,  coco:10, compost:0,  zeolite:10, kuntan:5 } },
+
+    // --- 実生・育苗 ---
+    { name:"種まき/挿し木（標準：保水寄り）",
+      v:{ akadama:20, kanuma:10, pumice:10, perlite:10, verm:20, coco:25, compost:0,  zeolite:5,  kuntan:0 } },
+
+    { name:"実生（多肉/アガベ：発芽後の締まり軽減）",
+      v:{ akadama:25, kanuma:10, pumice:20, perlite:15, verm:10, coco:15, compost:0,  zeolite:5,  kuntan:0 } },
+
+    // --- 草花・野菜・ハーブ ---
+    { name:"草花（鉢植え：保肥力重視）",
+      v:{ akadama:25, kanuma:0,  pumice:10, perlite:5,  verm:10, coco:15, compost:25, zeolite:10, kuntan:0 } },
+
+    { name:"ハーブ（乾燥気味：排水寄り）",
+      v:{ akadama:25, kanuma:0,  pumice:25, perlite:15, verm:0,  coco:15, compost:10, zeolite:10, kuntan:0 } },
+
+    { name:"野菜（プランター：水持ち＋保肥）",
+      v:{ akadama:20, kanuma:0,  pumice:10, perlite:5,  verm:15, coco:20, compost:25, zeolite:5,  kuntan:0 } },
+
+    // --- ラン・特殊 ---
+    { name:"蘭（疑似：軽石/パーライト多め）",
+      v:{ akadama:5,  kanuma:0,  pumice:55, perlite:30, verm:0,  coco:5,  compost:0,  zeolite:5,  kuntan:0 } },
+
+    // --- メンテ系 ---
+    { name:"保肥力重視（肥料持ち・堆肥多め）",
+      v:{ akadama:25, kanuma:0,  pumice:15, perlite:10, verm:10, coco:10, compost:20, zeolite:10, kuntan:0 } },
+
+    { name:"在庫少なめ（赤玉＋軽石＋パーライトで回す）",
+      v:{ akadama:40, kanuma:0,  pumice:35, perlite:25, verm:0,  coco:0,  compost:0,  zeolite:0,  kuntan:0 } },
+
+    // --- 追加：朝顔・万年青 ---
+    { name:"朝顔（鉢植え：水切れ注意・草花向け）",
+      v:{ akadama:25, kanuma:0,  pumice:10, perlite:5,  verm:15, coco:15, compost:25, zeolite:5,  kuntan:0 } },
+
+    { name:"万年青（おもと：やや排水寄り・根腐れ注意）",
+      v:{ akadama:35, kanuma:10, pumice:20, perlite:10, verm:5,  coco:10, compost:5,  zeolite:5,  kuntan:0 } }
+  ];
+
+  // =============================
+  // 状態
+  // =============================
+  const env = { temp: 20.0 };
+  const texture = { classKey: "medium", grain: 50, fines: 10 };
+  const mixState = {}; // key -> ratio%
+
+  function clamp(n,min,max){ return Math.max(min, Math.min(max, n)); }
+
+  // =============================
+  // UI参照
+  // =============================
+  const mixEl = document.getElementById("mix");
+  const sumRatioEl = document.getElementById("sumRatio");
+  const sumDot = document.getElementById("sumDot");
+
+  const prefSelect = document.getElementById("prefSelect");
+  const applyPrefBtn = document.getElementById("applyPrefBtn");
+  const tempSlider = document.getElementById("tempSlider");
+  const valTemp = document.getElementById("val_temp");
+
+  const grainClassSel = document.getElementById("grainClass");
+  const finesSlider = document.getElementById("finesSlider");
+  const valFines = document.getElementById("val_fines");
+  const grainInfo = document.getElementById("grainInfo");
+
+  const plantPresetSel = document.getElementById("plantPreset");
+  const applyPlantBtn = document.getElementById("applyPlantBtn");
+
+  // =============================
+  // 初期化：都道府県セレクト（北→南）
+  // =============================
+  (function initPref(){
+    prefSelect.innerHTML = "";
+    const optManual = document.createElement("option");
+    optManual.value = "（手動）";
+    optManual.textContent = "（手動）";
+    prefSelect.appendChild(optManual);
+
+    PREFS_N2S.forEach(([name,temp])=>{
+      const opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = `${name}（${temp.toFixed(1)}℃）`;
+      prefSelect.appendChild(opt);
+    });
+
+    // 初期：鹿児島県（あれば）
+    if (PREF_MAP["鹿児島県"] != null) prefSelect.value = "鹿児島県";
+  })();
+
+  applyPrefBtn.addEventListener("click", ()=>{
+    const p = prefSelect.value;
+    if (p === "（手動）") return;
+    const t = PREF_MAP[p];
+    if (typeof t !== "number") return;
+    env.temp = t;
+    tempSlider.value = String(env.temp);
+    valTemp.textContent = `${env.temp.toFixed(1)}℃`;
+    updateAll();
+  });
+
+  tempSlider.addEventListener("input", ()=>{
+    env.temp = Number(tempSlider.value);
+    valTemp.textContent = `${env.temp.toFixed(1)}℃`;
+    updateAll();
+  });
+
+  // =============================
+  // 初期化：粒度
+  // =============================
+  function grainByKey(key){
+    return GRAIN_CLASSES.find(g=>g.key===key) || GRAIN_CLASSES[2];
+  }
+
+  (function initGrain(){
+    grainClassSel.innerHTML = "";
+    GRAIN_CLASSES.forEach(gc=>{
+      const opt = document.createElement("option");
+      opt.value = gc.key;
+      opt.textContent = `${gc.name}（標準微塵 ${gc.baseFines}%）`;
+      grainClassSel.appendChild(opt);
+    });
+
+    const g = grainByKey("medium");
+    texture.classKey = g.key;
+    texture.grain = g.grain;
+    texture.fines = g.baseFines;
+
+    grainClassSel.value = "medium";
+    finesSlider.value = String(texture.fines);
+    valFines.textContent = String(texture.fines);
+    grainInfo.textContent = `粒度=${texture.grain}（${g.name}） / 微塵=${texture.fines}%`;
+
+    grainClassSel.addEventListener("change", ()=>{
+      const gg = grainByKey(grainClassSel.value);
+      texture.classKey = gg.key;
+      texture.grain = gg.grain;
+      texture.fines = gg.baseFines; // 粒度変更で微塵は標準へ
+      finesSlider.value = String(texture.fines);
+      valFines.textContent = String(texture.fines);
+      grainInfo.textContent = `粒度=${texture.grain}（${gg.name}） / 微塵=${texture.fines}%`;
+      updateAll();
+    });
+
+    finesSlider.addEventListener("input", ()=>{
+      texture.fines = Number(finesSlider.value);
+      valFines.textContent = String(texture.fines);
+      const gg = grainByKey(texture.classKey);
+      grainInfo.textContent = `粒度=${texture.grain}（${gg.name}） / 微塵=${texture.fines}%`;
+      updateAll();
+    });
+  })();
+
+  // =============================
+  // 初期化：植物プリセット
+  // =============================
+  (function initPlantPresets(){
+    plantPresetSel.innerHTML = "";
+    PLANT_PRESETS.forEach((p,i)=>{
+      const opt = document.createElement("option");
+      opt.value = String(i);
+      opt.textContent = p.name;
+      plantPresetSel.appendChild(opt);
+    });
+    plantPresetSel.value = "0";
+  })();
+
+  // =============================
+  // 配合UI生成
+  // =============================
+  function buildMixUI(){
+    mixEl.innerHTML = "";
+    MATERIALS.forEach(m=>{
+      mixState[m.key] = mixState[m.key] ?? 0;
+
+      const wrap = document.createElement("div");
+      wrap.className = "mat";
+      wrap.innerHTML = `
+        <div class="mat-head">
+          <div class="mat-name">${m.name}</div>
+          <div class="mat-val"><span id="val_${m.key}">${mixState[m.key]}</span>%</div>
+        </div>
+        <input id="slider_${m.key}" type="range" min="0" max="100" step="1" value="${mixState[m.key]}"/>
+      `;
+
+      const slider = wrap.querySelector(`#slider_${m.key}`);
+      slider.addEventListener("input", ()=>{
+        mixState[m.key] = Number(slider.value);
+        wrap.querySelector(`#val_${m.key}`).textContent = String(mixState[m.key]);
+        updateAll();
+      });
+
+      mixEl.appendChild(wrap);
+    });
+  }
+
+  // =============================
+  // 植物プリセット適用
+  // =============================
+  applyPlantBtn.addEventListener("click", ()=>{
+    const idx = Number(plantPresetSel.value);
+    const p = PLANT_PRESETS[idx];
+    if (!p || !p.v) return;
+
+    // いったんゼロ
+    MATERIALS.forEach(m => mixState[m.key] = 0);
+
+    // 指定分を反映（未指定は0）
+    MATERIALS.forEach(m=>{
+      mixState[m.key] = clamp(Number(p.v[m.key] ?? 0), 0, 100);
+    });
+
+    // UI反映
+    MATERIALS.forEach(m=>{
+      const input = document.getElementById(`slider_${m.key}`);
+      const val = document.getElementById(`val_${m.key}`);
+      if (input) input.value = String(mixState[m.key]);
+      if (val) val.textContent = String(mixState[m.key]);
+    });
+
+    updateAll();
+  });
+
+  // =============================
+  // 計算
+  // =============================
+  function normalize100(obj){
+    const keys = Object.keys(obj);
+    const sum = keys.reduce((a,k)=>a + (obj[k] ?? 0), 0);
+    if (sum <= 0){
+      // 全部0なら赤玉100
+      const out = {};
+      keys.forEach(k=>out[k]=0);
+      if (out["akadama"] != null) out["akadama"] = 100;
+      else out[keys[0]] = 100;
+      return out;
+    }
+    const out = {};
+    keys.forEach(k=> out[k] = (obj[k] ?? 0) / sum * 100);
+    return out;
+  }
+
+  function applyTextureAdjust(baseScore, grain01, fines01){
+    const s = { ...baseScore };
+    // 粒度：粗いほど排水/通気↑、保水↓、崩れにくさ↑、軽さ↑
+    // 微塵：多いほど排水/通気↓、保水↑、崩れにくさ↓
+    s.dr = clamp(s.dr + grain01*12 - fines01*22, 0, 100);
+    s.ai = clamp(s.ai + grain01*14 - fines01*24, 0, 100);
+    s.wa = clamp(s.wa - grain01*10 + fines01*18, 0, 100);
+    s.st = clamp(s.st + grain01*10 - fines01*16, 0, 100);
+    s.li = clamp(s.li + grain01*6  - fines01*6 , 0, 100);
+    s.ph = clamp(s.ph - fines01*6, 0, 100);
+    s.ce = clamp(s.ce + fines01*6, 0, 100);
+    return s;
+  }
+
+  function computeScore(){
+    const norm = normalize100(mixState);
+    const base = { dr:0, wa:0, ai:0, ce:0, ph:0, li:0, st:0 };
+
+    MATERIALS.forEach(m=>{
+      const w = (norm[m.key] ?? 0) / 100;
+      if (w <= 0) return;
+      base.dr += m.base.dr * w;
+      base.wa += m.base.wa * w;
+      base.ai += m.base.ai * w;
+      base.ce += m.base.ce * w;
+      base.ph += m.base.ph * w;
+      base.li += m.base.li * w;
+      base.st += m.base.st * w;
+    });
+
+    const grain01 = (texture.grain - 50) / 50;  // -1..+1
+    const fines01 = texture.fines / 30;         // 0..1
+    const score = applyTextureAdjust(base, grain01, fines01);
+
+    Object.keys(score).forEach(k => score[k] = Math.round(score[k]*10)/10);
+    return score;
+  }
+
+  function computeDerived(score){
+    const t = clamp((env.temp - 20) / 15, -1, 1); // -1..+1
+
+    // 乾き：排水/通気↑で↑、保水↑で↓、高温で↑
+    let dryness = (score.dr*0.45 + score.ai*0.35 - score.wa*0.35) + 50;
+    dryness += t * 18;
+    dryness = clamp(dryness, 0, 100);
+
+    // 根腐れ：排水/通気低い＋保水高いで↑、高温は加速（簡易）
+    let rot = (100-score.dr)*0.4 + (100-score.ai)*0.4 + score.wa*0.25;
+    if (env.temp >= 20) rot += t * (score.wa * 0.35);
+    else rot += (-t) * ((100-score.dr) * 0.25);
+    rot = clamp(rot, 0, 100);
+
+    return { dryness: Math.round(dryness), rot: Math.round(rot) };
+  }
+
+  function toLabelValue(v){
+    if(v >= 80) return "とても高い";
+    if(v >= 65) return "高い";
+    if(v >= 45) return "ふつう";
+    if(v >= 30) return "低い";
+    return "とても低い";
+  }
+
+  // =============================
+  // レーダーチャート（9軸）
+  // =============================
+  const RADAR_AXES = [
+    { key:"dr", label:"排水性" },
+    { key:"wa", label:"保水性" },
+    { key:"ai", label:"通気性" },
+    { key:"ce", label:"保肥力" },
+    { key:"ph", label:"pH安定" },
+    { key:"li", label:"軽さ" },
+    { key:"st", label:"崩れにくさ" },
+    { key:"dryness", label:"乾きやすさ" },
+    { key:"rot", label:"根腐れリスク" }
+  ];
+
+  const radarCtx = document.getElementById("radar").getContext("2d");
+  const radarChart = new Chart(radarCtx, {
+    type: "radar",
+    data: {
+      labels: RADAR_AXES.map(a=>a.label),
+      datasets: [{
+        label: "推定値",
+        data: RADAR_AXES.map(_=>50),
+        fill: true,
+        borderWidth: 2,
+        pointRadius: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { labels: { color: "#e7eef9" } },
+        tooltip: {
+          callbacks: {
+            label: (item)=>{
+              const v = Number(item.formattedValue);
+              return `${item.label}: ${v}（${toLabelValue(v)}）`;
+            }
+          }
+        }
+      },
+      scales: {
+        r: {
+          min: 0, max: 100,
+          ticks: { display: false },
+          grid: { color: "rgba(155,176,204,.18)" },
+          angleLines: { color: "rgba(155,176,204,.18)" },
+          pointLabels: { color: "#e7eef9", font: { size: 12 } }
+        }
+      }
+    }
+  });
+
+  // =============================
+  // ボタン
+  // =============================
+  document.getElementById("normalizeBtn").addEventListener("click", ()=>{
+    // いまの比率を100%に正規化（整数）
+    const keys = MATERIALS.map(m=>m.key);
+    const sum = keys.reduce((a,k)=>a + (mixState[k] ?? 0), 0);
+
+    if (sum <= 0){
+      keys.forEach(k=>mixState[k]=0);
+      mixState["akadama"] = 100;
+    } else {
+      let total = 0;
+      for (let i=0;i<keys.length;i++){
+        const k = keys[i];
+        if (i === keys.length - 1){
+          mixState[k] = clamp(100 - total, 0, 100);
+        } else {
+          const v = Math.round((mixState[k] / sum) * 100);
+          mixState[k] = clamp(v, 0, 100);
+          total += mixState[k];
+        }
+      }
+    }
+
+    // UI反映
+    keys.forEach(k=>{
+      const input = document.getElementById(`slider_${k}`);
+      const val = document.getElementById(`val_${k}`);
+      if (input) input.value = String(mixState[k]);
+      if (val) val.textContent = String(mixState[k]);
+    });
+
+    updateAll();
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", ()=>{
+    // 初期配合（例）
+    MATERIALS.forEach(m => mixState[m.key] = 0);
+    mixState["akadama"] = 40;
+    mixState["pumice"] = 30;
+    mixState["perlite"] = 20;
+    mixState["zeolite"] = 10;
+
+    // 温度
+    env.temp = 20.0;
+    tempSlider.value = "20";
+    valTemp.textContent = "20.0℃";
+    prefSelect.value = "鹿児島県";
+
+    // 粒度：中粒へ
+    const g = grainByKey("medium");
+    texture.classKey = g.key;
+    texture.grain = g.grain;
+    texture.fines = g.baseFines;
+    grainClassSel.value = "medium";
+    finesSlider.value = String(texture.fines);
+    valFines.textContent = String(texture.fines);
+    grainInfo.textContent = `粒度=${texture.grain}（${g.name}） / 微塵=${texture.fines}%`;
+
+    // プリセット選択
+    plantPresetSel.value = "0";
+
+    // UI反映
+    MATERIALS.forEach(m=>{
+      const input = document.getElementById(`slider_${m.key}`);
+      const val = document.getElementById(`val_${m.key}`);
+      if (input) input.value = String(mixState[m.key]);
+      if (val) val.textContent = String(mixState[m.key]);
+    });
+
+    updateAll();
+  });
+
+  document.getElementById("copyBtn").addEventListener("click", async ()=>{
+    const payload = {
+      env: { ...env },
+      pref: prefSelect.value,
+      texture: { ...texture },
+      mix: { ...mixState },
+      plantPreset: PLANT_PRESETS[Number(plantPresetSel.value)]?.name ?? ""
+    };
+    const text = JSON.stringify(payload, null, 2);
+    try{
+      await navigator.clipboard.writeText(text);
+      alert("設定JSONをコピーしました。");
+    }catch(e){
+      prompt("コピーできない環境です。ここからコピーしてください：", text);
+    }
+  });
+
+  // =============================
+  // 更新
+  // =============================
+  function updateAll(){
+    valTemp.textContent = `${env.temp.toFixed(1)}℃`;
+
+    // 合計%
+    const sum = Object.values(mixState).reduce((a,b)=>a + (b ?? 0), 0);
+    sumRatioEl.textContent = String(sum);
+    if (sum === 100) sumDot.classList.add("ok");
+    else sumDot.classList.remove("ok");
+
+    // レーダー
+    const score = computeScore();
+    const d = computeDerived(score);
+
+    const data = RADAR_AXES.map(a=>{
+      if (a.key === "dryness") return d.dryness;
+      if (a.key === "rot") return d.rot;
+      return score[a.key] ?? 0;
+    });
+
+    radarChart.data.datasets[0].data = data;
+    radarChart.update();
+  }
+
+  // =============================
+  // 初期化
+  // =============================
+  (function init(){
+    // 初期配合
+    MATERIALS.forEach(m => mixState[m.key] = 0);
+    mixState["akadama"] = 40;
+    mixState["pumice"] = 30;
+    mixState["perlite"] = 20;
+    mixState["zeolite"] = 10;
+
+    // UI生成
+    buildMixUI();
+
+    // 初期温度：鹿児島を選んで適用（好み）
+    if (PREF_MAP["鹿児島県"] != null){
+      env.temp = PREF_MAP["鹿児島県"];
+      tempSlider.value = String(env.temp);
+      valTemp.textContent = `${env.temp.toFixed(1)}℃`;
+    }
+
+    updateAll();
+  })();
+</script>
+</body>
+</html>
